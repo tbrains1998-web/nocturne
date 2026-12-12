@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nocturne</string>
+    <string name="app_title">NOCTURNE</string>
+    <string name="tagline">a silent eye upon your screen</string>
+    <string name="begin">BEGIN</string>
+    <string name="end">END</string>
+
+    <string name="section_capture">What to capture</string>
+    <string name="opt_phone">Phone sound (the clip you watch)</string>
+    <string name="opt_mic">Microphone (your voice)</string>
+    <string name="opt_bubble">Face bubble (front camera)</string>
+    <string name="opt_bubble_pause">Tapping the bubble pauses the clip</string>
+    <string name="bubble_hint">Drag the bubble to move it. Tap it to grow big and react; tap again to shrink. Pinch it with two fingers to resize it; pinch it while big to set the react size. The bubble is part of the video.</string>
+    <string name="bubble_size_label">Bubble size: %1$d%%</string>
+
+    <string name="section_hide">Hide the controls</string>
+    <string name="watcher_on">Menu hiding is on. When you pull down the menu to pause or stop, that moment is cut out of the video.</string>
+    <string name="watcher_off">Menu hiding is off. The app will guess and cut about 1.5 s around each pause and stop. Turn on \"Nocturne menu hiding\" in Accessibility for exact cuts.</string>
+    <string name="watcher_button">Open Accessibility settings</string>
+    <string name="overlay_on">The bubble may float over other apps.</string>
+    <string name="overlay_off">The bubble needs permission to float over other apps.</string>
+    <string name="overlay_button">Allow the bubble</string>
+
+    <string name="section_tiles">Quick controls</string>
+    <string name="tiles_hint">Add the Record and Pause tiles to the pull-down menu.</string>
+    <string name="tiles_hint_manual">Pull down the menu twice, tap the pencil (edit) and drag the Record and Pause tiles in.</string>
+    <string name="tiles_button">Add tiles</string>
+    <string name="tiles_done">Tiles ready in your pull-down menu.</string>
+    <string name="saved_where">Videos rest in Movies/Nocturne</string>
+
+    <string name="tile_rec">Record</string>
+    <string name="tile_pause">Pause</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="stop">Stop</string>
+
+    <string name="channel_name">Recording</string>
+    <string name="notif_recording">Recording</string>
+    <string name="notif_paused">Paused</string>
+    <string name="notif_hint">Opening this menu is cut from the video.</string>
+
+    <string name="saved">Saved to Movies/Nocturne</string>
+    <string name="nothing_saved">Nothing was recorded.</string>
+    <string name="start_failed">Could not start recording: %1$s</string>
+    <string name="capture_denied">Screen recording was not allowed.</string>
+    <string name="no_phone_sound">Phone sound is not available; recording the mic only.</string>
+
+    <string name="watcher_label">Nocturne menu hiding</string>
+    <string name="watcher_desc">Lets Nocturne notice when the pull-down menu is open, so that moment is cut from your recordings. It only looks at the size and type of windows on screen, never at what they show, and it does not note which app is in front.</string>
+
+    <string name="tab_record">RECORD</string>
+    <string name="tab_recordings">RECORDINGS</string>
+    <string name="recordings_empty">No recordings yet. Press BEGIN to make one.</string>
+    <string name="share">Share</string>
+    <string name="delete">Delete</string>
+    <string name="delete_title">Delete this recording?</string>
+    <string name="delete_yes">Delete</string>
+    <string name="delete_no">Keep</string>
+    <string name="deleted">Recording deleted.</string>
+    <string name="share_with">Share recording</string>
+    <string name="play_failed">Could not play this recording.</string>
+</resources>

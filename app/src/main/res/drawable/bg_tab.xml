@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tab background: the active tab gets a blood underline, the others a thin crypt line. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item><shape><solid android:color="#665A0A16" /></shape></item>
+            <item android:gravity="bottom" android:height="2dp"><shape><solid android:color="@color/blood_dim" /></shape></item>
+        </layer-list>
+    </item>
+    <item android:state_activated="true">
+        <layer-list>
+            <item><shape><solid android:color="#00000000" /></shape></item>
+            <item android:gravity="bottom" android:height="2dp"><shape><solid android:color="@color/blood" /></shape></item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item><shape><solid android:color="#00000000" /></shape></item>
+            <item android:gravity="bottom" android:height="1dp"><shape><solid android:color="@color/crypt_edge" /></shape></item>
+        </layer-list>
+    </item>
+</selector>

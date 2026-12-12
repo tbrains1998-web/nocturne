@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="void_black">#FF07060A</color>
+    <color name="crypt">#FF120E16</color>
+    <color name="crypt_edge">#FF241A28</color>
+    <color name="blood">#FF9E0F22</color>
+    <color name="blood_dim">#FF5A0A16</color>
+    <color name="bone">#FFE2D9C8</color>
+    <color name="ash">#FF8C8290</color>
+    <color name="amethyst">#FF4B2A55</color>
+</resources>

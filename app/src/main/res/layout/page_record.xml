@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="28dp"
+        android:paddingTop="32dp"
+        android:paddingEnd="28dp"
+        android:paddingBottom="40dp">
+
+        <TextView
+            style="@style/Title"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:autoSizeMaxTextSize="40sp"
+            android:autoSizeMinTextSize="18sp"
+            android:autoSizeTextType="uniform"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/app_title" />
+
+        <TextView
+            style="@style/Whisper"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/tagline" />
+
+        <View
+            android:layout_width="120dp"
+            android:layout_height="1dp"
+            android:layout_marginTop="18dp"
+            android:background="@color/blood_dim" />
+
+        <Button
+            android:id="@+id/record"
+            android:layout_width="190dp"
+            android:layout_height="190dp"
+            android:layout_marginTop="36dp"
+            android:layout_marginBottom="36dp"
+            android:background="@drawable/btn_record"
+            android:fontFamily="serif"
+            android:letterSpacing="0.25"
+            android:stateListAnimator="@null"
+            android:text="@string/begin"
+            android:textColor="@color/bone"
+            android:textSize="22sp" />
+
+        <TextView style="@style/Section" android:text="@string/section_capture" />
+
+        <LinearLayout style="@style/Card">
+            <Switch android:id="@+id/sw_phone" style="@style/Toggle" android:text="@string/opt_phone" />
+            <Switch android:id="@+id/sw_mic" style="@style/Toggle" android:text="@string/opt_mic" />
+            <Switch android:id="@+id/sw_bubble" style="@style/Toggle" android:text="@string/opt_bubble" />
+            <Switch android:id="@+id/sw_bubble_pause" style="@style/Toggle" android:text="@string/opt_bubble_pause" />
+            <TextView android:id="@+id/bubble_size_label" style="@style/Body" android:layout_marginTop="10dp" android:labelFor="@+id/bubble_size" />
+            <SeekBar
+                android:id="@+id/bubble_size"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:max="60"
+                android:min="15"
+                android:progressBackgroundTint="@color/crypt_edge"
+                android:progressTint="@color/blood"
+                android:thumbTint="@color/blood" />
+            <FrameLayout
+                android:id="@+id/bubble_preview_box"
+                android:layout_width="match_parent"
+                android:layout_height="120dp">
+                <View
+                    android:id="@+id/bubble_preview"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_bubble_preview" />
+            </FrameLayout>
+            <TextView style="@style/Hint" android:text="@string/bubble_hint" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/section_hide" />
+
+        <LinearLayout style="@style/Card">
+            <TextView android:id="@+id/watcher_status" style="@style/Body" />
+            <Button android:id="@+id/watcher_button" style="@style/Ghost" android:text="@string/watcher_button" />
+            <TextView android:id="@+id/overlay_status" style="@style/Body" android:layout_marginTop="14dp" />
+            <Button android:id="@+id/overlay_button" style="@style/Ghost" android:text="@string/overlay_button" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/section_tiles" />
+
+        <LinearLayout style="@style/Card">
+            <TextView android:id="@+id/tiles_hint" style="@style/Body" android:text="@string/tiles_hint" />
+            <Button android:id="@+id/tiles_button" style="@style/Ghost" android:text="@string/tiles_button" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/Whisper"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="@string/saved_where" />
+    </LinearLayout>
+</ScrollView>
