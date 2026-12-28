@@ -18,4 +18,9 @@ class RecordingFormatTest {
     @Test fun negativeDurationIsZero() {
         assertEquals("0:00", RecordingFormat.duration(-5))
     }
+
+    @Test fun secondsHaveOneDigit() {
+        assertEquals("2.3", RecordingFormat.seconds(2334))
+        assertEquals("14.0", RecordingFormat.seconds(14_010))
+    }
 }

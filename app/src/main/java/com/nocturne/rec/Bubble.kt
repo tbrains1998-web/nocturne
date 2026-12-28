@@ -42,6 +42,7 @@ class Bubble(private val ctx: Context, private val owner: LifecycleOwner) {
     private var smallX: Int? = null
     private var smallY: Int? = null
     private var provider: ProcessCameraProvider? = null
+    private var gone = false
 
     private val preview = PreviewView(ctx).apply {
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE // TextureView, so the circle clip works
@@ -61,31 +62,9 @@ class Bubble(private val ctx: Context, private val owner: LifecycleOwner) {
         preview.clipToOutline = true
     }
 
-    private val lp = WindowManager.LayoutParams(
-        0, 0,
-        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        gravity = Gravity.TOP or Gravity.START
-        // B18: lay out against the whole screen, so x/y are screen pixels; area() keeps the bubble off the bars.
-        if (Build.VERSION.SDK_INT >= 30) {
-            fitInsetsTypes = 0
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        }
-    }
+    private val lp = Floating.params()
 
-    /** Where the bubble may be: the screen minus the status bar, nav bar and camera cutout (screen pixels). */
-    private fun area(): Area {
-        val (sw, sh) = Screen.size(ctx)
-        // shortcut: Android 10 has no window-insets query here, so the bubble may cover the bars; add one if Android 10 matters.
-        if (Build.VERSION.SDK_INT < 30) return Area(0, 0, sw, sh)
-        // Ignoring visibility: the area stays the same when a full-screen app hides the bars.
-        val i = wm.currentWindowMetrics.windowInsets
-            .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        return PinchMath.area(sw, sh, i.left, i.top, i.right, i.bottom)
-    }
+    private fun area() = Floating.area(ctx)
 
     fun show() {
         val (sw, sh) = Screen.size(ctx)
@@ -104,7 +83,8 @@ class Bubble(private val ctx: Context, private val owner: LifecycleOwner) {
 
         val future = ProcessCameraProvider.getInstance(ctx)
         future.addListener({
-            runCatching {
+            // Hidden before the camera was ready (a quick cancel): do not turn it on any more.
+            if (!gone) runCatching {
                 val p = future.get()
                 provider = p
                 val use = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
@@ -134,7 +114,11 @@ class Bubble(private val ctx: Context, private val owner: LifecycleOwner) {
         override fun onLowMemory() = Unit
     }
 
+    /** Where the bubble is now, in screen pixels. */
+    fun bounds() = Area(lp.x, lp.y, lp.x + lp.width, lp.y + lp.height)
+
     fun hide() {
+        gone = true
         runCatching { ctx.unregisterComponentCallbacks(rotation) }
         runCatching { provider?.unbindAll() }
         runCatching { wm.removeView(root) }
@@ -285,6 +269,35 @@ class Bubble(private val ctx: Context, private val owner: LifecycleOwner) {
 
     private object CircleOutline : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) = outline.setOval(0, 0, view.width, view.height)
+    }
+}
+
+/** What the windows that float over other apps (bubble, record button) share. */
+object Floating {
+    fun params() = WindowManager.LayoutParams(
+        0, 0,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        // B18: lay out against the whole screen, so x/y are screen pixels; area() keeps the window off the bars.
+        if (Build.VERSION.SDK_INT >= 30) {
+            fitInsetsTypes = 0
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+    }
+
+    /** Where a floating window may be: the screen minus the status bar, nav bar and camera cutout (screen pixels). */
+    fun area(ctx: Context): Area {
+        val (sw, sh) = Screen.size(ctx)
+        // shortcut: Android 10 has no window-insets query here, so the bubble may cover the bars; add one if Android 10 matters.
+        if (Build.VERSION.SDK_INT < 30) return Area(0, 0, sw, sh)
+        // Ignoring visibility: the area stays the same when a full-screen app hides the bars.
+        val i = ctx.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        return PinchMath.area(sw, sh, i.left, i.top, i.right, i.bottom)
     }
 }
 

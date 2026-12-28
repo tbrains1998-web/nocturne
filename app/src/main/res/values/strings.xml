@@ -5,6 +5,9 @@
     <string name="tagline">a silent eye upon your screen</string>
     <string name="begin">BEGIN</string>
     <string name="end">END</string>
+    <string name="cancel_big">CANCEL</string>
+    <string name="cutting_big">WAIT</string>
+    <string name="cutting_wait">Still cutting the last video.</string>
 
     <string name="section_capture">What to capture</string>
     <string name="opt_phone">Phone sound (the clip you watch)</string>
@@ -14,13 +17,29 @@
     <string name="bubble_hint">Drag the bubble to move it. Tap it to grow big and react; tap again to shrink. Pinch it with two fingers to resize it; pinch it while big to set the react size. The bubble is part of the video.</string>
     <string name="bubble_size_label">Bubble size: %1$d%%</string>
 
+    <string name="section_quality">Video quality</string>
+    <string-array name="quality_steps">
+        <item>Small</item>
+        <item>Medium</item>
+        <item>High</item>
+        <item>Max</item>
+    </string-array>
+    <string name="quality_size">About %1$d MB per minute</string>
+    <string name="quality_state">%1$s, about %2$d MB per minute</string>
+
+    <string name="section_start_cut">Start of the video</string>
+    <string name="opt_start_cut">Cut the start by itself</string>
+    <string name="start_cut_hint">Made for TikTok\'s line. Drag the line all the way to the left when you begin to react. After you stop, Nocturne looks for that moment in the first 15 seconds and cuts everything before it. If it finds none, it cuts nothing. Keep the bubble off the left end of the line. You can undo the cut in RECORDINGS for 24 hours.</string>
+
     <string name="section_hide">Hide the controls</string>
     <string name="watcher_on">Menu hiding is on. When you pull down the menu to pause or stop, that moment is cut out of the video.</string>
-    <string name="watcher_off">Menu hiding is off. The app will guess and cut about 1.5 s around each pause and stop. Turn on \"Nocturne menu hiding\" in Accessibility for exact cuts.</string>
+    <string name="watcher_off">Menu hiding is off. The app will guess and cut about 1.5 s around each pause and stop in the menu. If you press Record in the menu, close the menu right away, or it shows at the start of the video. Turn on \"Nocturne menu hiding\" in Accessibility for exact cuts.</string>
     <string name="watcher_button">Open Accessibility settings</string>
-    <string name="overlay_on">The bubble may float over other apps.</string>
-    <string name="overlay_off">The bubble needs permission to float over other apps.</string>
-    <string name="overlay_button">Allow the bubble</string>
+    <string name="overlay_on">The bubble and the Pause and Stop buttons may float over other apps.</string>
+    <string name="overlay_off">The bubble and the Pause and Stop buttons need permission to float over other apps.</string>
+    <string name="bar_on">While recording, Pause and Stop stay at the edge of the screen. Drag them to move them, also to the other side. You see them, but they are not in the video. Screenshots do not show them either.</string>
+    <string name="bar_off">With this permission you also get Pause and Stop at the edge of the screen while recording. They are not in the video.</string>
+    <string name="overlay_button">Allow floating</string>
 
     <string name="section_tiles">Quick controls</string>
     <string name="tiles_hint">Add the Record and Pause tiles to the pull-down menu.</string>
@@ -30,19 +49,35 @@
     <string name="saved_where">Videos rest in Movies/Nocturne</string>
 
     <string name="tile_rec">Record</string>
+    <string name="tile_cutting">Cutting</string>
     <string name="tile_pause">Pause</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="stop">Stop</string>
+    <string name="cancel">Cancel</string>
+    <string name="record_button">Start recording</string>
 
     <string name="channel_name">Recording</string>
     <string name="notif_recording">Recording</string>
+    <string name="notif_ready">Ready</string>
+    <string name="notif_ready_hint">Tap the red button to record.</string>
     <string name="notif_paused">Paused</string>
+    <string name="notif_cutting">Cutting the start</string>
+    <string name="notif_cutting_hint">Your video is already saved. You can record again when this is done.</string>
     <string name="notif_hint">Opening this menu is cut from the video.</string>
 
     <string name="saved">Saved to Movies/Nocturne</string>
+    <!-- Short: Android shows only two lines of these, also with a large phone font. -->
+    <string name="saved_cutting">Saved. Cutting the start...</string>
+    <string name="saved_cut">Saved. First %1$s s cut.</string>
+    <string name="saved_no_space">Saved. No space to cut the start.</string>
+    <string name="saved_not_cut">Saved. The start could not be cut.</string>
+    <string name="saved_hidden">Recorded, but not visible yet. Open Nocturne.</string>
+    <string name="saved_storage_full">Storage full. Saved until then.</string>
+    <string name="storage_full">Storage full. Free some space.</string>
     <string name="nothing_saved">Nothing was recorded.</string>
     <string name="start_failed">Could not start recording: %1$s</string>
+    <string name="ready_ended">Press BEGIN again. Share ended.</string>
     <string name="capture_denied">Screen recording was not allowed.</string>
     <string name="no_phone_sound">Phone sound is not available; recording the mic only.</string>
 
@@ -59,5 +94,12 @@
     <string name="delete_no">Keep</string>
     <string name="deleted">Recording deleted.</string>
     <string name="share_with">Share recording</string>
+    <string name="row_cut">First %1$s s cut</string>
+    <string name="row_cut_final">First %1$s s cut. Undo is no longer possible.</string>
+    <string name="undo_cut">Undo cut</string>
+    <string name="undo_done">The full video is back.</string>
+    <string name="undo_both">Full video may be damaged. Both kept.</string>
+    <string name="undo_too_late">Full video is gone. The cut one stays.</string>
+    <string name="undo_failed">Could not undo now. Try again later.</string>
     <string name="play_failed">Could not play this recording.</string>
 </resources>

@@ -33,17 +33,23 @@ class CutGate {
         if (last[1] != Long.MAX_VALUE) return
         // An open cut may have swallowed a fixed cut (e.g. the start skip); never end before that one did.
         val end = if (fixedEnd > last[0]) maxOf(endUs, fixedEnd) else endUs
+        fixedEnd = maxOf(fixedEnd, end) // a new cut that starts inside this tail may not end it early either
+        waitsForKey = true
         if (end <= last[0]) cuts.removeAt(cuts.size - 1) else last[1] = end
         merge()
     }
 
-    /** Latest end of any fixed cut. */
+    /** Latest end that was promised so far: of a fixed cut, or of a tail. */
     private var fixedEnd = Long.MIN_VALUE
+
+    /** A cut ended at [fixedEnd], and no key frame from after it has come out of the encoder yet. */
+    private var waitsForKey = false
 
     /** Hide the fixed range [startUs, endUs). */
     fun cut(startUs: Long, endUs: Long) {
         if (endUs <= startUs) return
         fixedEnd = maxOf(fixedEnd, endUs)
+        waitsForKey = true
         add(startUs, endUs)
     }
 
@@ -60,6 +66,17 @@ class CutGate {
         }
         if (ptsUs > releasedUpTo) releasedUpTo = ptsUs
         return ptsUs - shift
+    }
+
+    /**
+     * Call it for every picture that comes out of the encoder. True: ask the encoder for a key frame (again). After a
+     * cut the video can only go on with a key frame, and one request is not enough: it can get lost, or give a key
+     * frame from just before the end of the cut. The next one that comes by itself can be seconds away.
+     */
+    fun askForKey(ptsUs: Long, isKey: Boolean, nowUs: Long): Boolean {
+        if (!waitsForKey || isOpen || nowUs < fixedEnd) return false
+        if (isKey && ptsUs >= fixedEnd) waitsForKey = false
+        return waitsForKey && (isKey || ptsUs >= fixedEnd)
     }
 
     private fun add(startUs: Long, endUs: Long) {

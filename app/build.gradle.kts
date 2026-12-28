@@ -10,8 +10,8 @@ android {
         applicationId = "com.nocturne.rec"
         minSdk = 29 // phone-sound capture (AudioPlaybackCapture) needs Android 10
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {

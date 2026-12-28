@@ -27,7 +27,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
 
-/** The RECORDINGS tab: list, play, share, delete. */
+/** The RECORDINGS tab: list, play, share, delete, undo a start cut. */
 class RecordingsPage(private val activity: Activity, root: View) {
     private val list: ListView = root.findViewById(R.id.recordings_list)
     private val empty: View = root.findViewById(R.id.recordings_empty)
@@ -84,9 +84,11 @@ class RecordingsPage(private val activity: Activity, root: View) {
     }
 
     private fun query(): List<Recording> {
+        FullVersions.tidy(activity)
+        val cuts = FullVersions.cuts(activity)
         val cols = arrayOf(
             MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DATE_TAKEN,
-            MediaStore.Video.Media.DATE_ADDED, MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.DATE_ADDED, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE,
         )
         val out = ArrayList<Recording>()
         activity.contentResolver.query(
@@ -96,7 +98,11 @@ class RecordingsPage(private val activity: Activity, root: View) {
                 val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(0))
                 var duration = c.getLong(4)
                 if (duration <= 0) duration = readDuration(uri)
-                out += Recording(uri, c.getString(1) ?: "", RecordingsQuery.takenMs(c.getLong(2), c.getLong(3)), duration)
+                val row = Row(Place.VISIBLE, c.getString(1) ?: "", c.getLong(5))
+                val cut = cuts[c.getLong(0)]?.takeIf { CutRules.placeOfCut(it, row) == Place.VISIBLE }
+                // The cut file was made a little later than the recording: show when that was.
+                val taken = cut?.takenMs ?: RecordingsQuery.takenMs(c.getLong(2), c.getLong(3))
+                out += Recording(uri, row.name, taken, duration, cut)
             }
         }
         return out
@@ -125,9 +131,15 @@ class RecordingsPage(private val activity: Activity, root: View) {
     private fun confirmDelete(rec: Recording) {
         AlertDialog.Builder(activity, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
             .setTitle(R.string.delete_title)
-            .setPositiveButton(R.string.delete_yes) { _, _ -> delete(rec.uri) }
+            .setPositiveButton(R.string.delete_yes) { _, _ -> deleteChosen(rec.uri) }
             .setNegativeButton(R.string.delete_no, null)
             .show()
+    }
+
+    /** The question may have been open while the start of this video was cut. */
+    private fun deleteChosen(chosen: Uri) = worker.execute {
+        val uri = runCatching { FullVersions.toDelete(activity, chosen) }.onFailure { Log.e(TAG, "could not look up $chosen", it) }.getOrDefault(chosen)
+        activity.runOnUiThread { delete(uri) }
     }
 
     private fun delete(uri: Uri) {
@@ -153,6 +165,35 @@ class RecordingsPage(private val activity: Activity, root: View) {
                 Log.e(TAG, "could not ask to delete", e2)
             }
         }
+    }
+
+    private fun undoCut(cut: CutEntry, button: View) {
+        button.isEnabled = false // until the list is drawn again
+        worker.execute {
+            val msg = when (FullVersions.undo(activity, cut.cutId)) {
+                CutKeeper.Undo.DONE -> R.string.undo_done
+                CutKeeper.Undo.BOTH_KEPT -> R.string.undo_both
+                CutKeeper.Undo.TOO_LATE -> R.string.undo_too_late
+                CutKeeper.Undo.FAILED -> R.string.undo_failed
+                CutKeeper.Undo.NOTHING -> null // pressed twice
+            }
+            activity.runOnUiThread {
+                if (msg != null) Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
+                refresh()
+            }
+        }
+    }
+
+    private fun showCut(row: View, cut: CutEntry?) {
+        row.findViewById<View>(R.id.rec_cut_box).visibility = if (cut == null) View.GONE else View.VISIBLE
+        if (cut == null) return
+        val canUndo = cut.state != CutState.GONE
+        row.findViewById<TextView>(R.id.rec_cut).text =
+            activity.getString(if (canUndo) R.string.row_cut else R.string.row_cut_final, RecordingFormat.seconds(cut.cutMs))
+        val button = row.findViewById<View>(R.id.rec_undo)
+        button.visibility = if (canUndo) View.VISIBLE else View.GONE
+        button.isEnabled = true
+        button.setOnClickListener { undoCut(cut, button) }
     }
 
     private fun loadThumb(view: ImageView, uri: Uri) {
@@ -186,6 +227,7 @@ class RecordingsPage(private val activity: Activity, root: View) {
                 DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
             )
             v.findViewById<TextView>(R.id.rec_length).text = RecordingFormat.duration(rec.durationMs)
+            showCut(v, rec.cut)
             loadThumb(v.findViewById(R.id.rec_thumb), rec.uri)
             v.findViewById<View>(R.id.rec_share).setOnClickListener { share(rec) }
             v.findViewById<View>(R.id.rec_delete).setOnClickListener { confirmDelete(rec) }

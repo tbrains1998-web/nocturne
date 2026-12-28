@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The floating record button: a filled blood moon that stands out on any video. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="oval"><solid android:color="@color/blood_dim" /><stroke android:width="3dp" android:color="@color/bone" /></shape>
+    </item>
+    <item>
+        <shape android:shape="oval"><solid android:color="@color/blood" /><stroke android:width="3dp" android:color="@color/bone" /></shape>
+    </item>
+</selector>

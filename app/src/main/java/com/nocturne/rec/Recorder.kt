@@ -9,10 +9,12 @@ import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecInfo.CodecCapabilities
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -37,24 +39,45 @@ class Recorder(
     private val dpi: Int,
     wantPhoneSound: Boolean,
     wantMic: Boolean,
+    private val quality: VideoQuality,
     out: FileDescriptor,
+    /** Ask for many key frames in the first seconds, so [StartCutter] can cut there. */
+    keysAtStart: Boolean,
 ) {
     companion object {
         const val TAG = "Nocturne"
         const val HOLD_US = 2_000_000L
-        const val START_SKIP_US = 600_000L // the consent dialog fading away
         private const val RATE = 48_000
         private const val CHUNK = 960 // 20 ms of audio frames
         private const val VIDEO = 0
         private const val AUDIO = 1
 
+        /** Roughest picture the encoder may make (QP). Without a limit, fast motion on step Medium was blocky and also bigger. */
+        private const val MAX_QP = 42
+
         fun nowUs() = System.nanoTime() / 1000
+
+        /** Limits of the encoder that [start] uses. Asked once per app run, so the slider never opens an encoder mid-recording. */
+        val encoderLimits: EncoderLimits by lazy {
+            val probe = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            try {
+                val caps = probe.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
+                if (caps == null) EncoderLimits(isSizeSupported = { _, _ -> false })
+                else EncoderLimits(caps.widthAlignment, caps.heightAlignment, { caps.bitrateRange.clamp(it) }, caps::isSizeSupported)
+            } finally {
+                probe.release()
+            }
+        }
     }
 
     private class Sample(val track: Int, val data: ByteBuffer, val pts: Long, val flags: Int)
 
     private val lock = Any()
     private val gate = CutGate()
+    private val startKeys = if (keysAtStart) StartKeys() else null
+
+    /** End of the last cut that has an end. Until then pictures are hidden. */
+    private var shownFrom = 0L
     private val pending = ArrayDeque<Sample>()
     private val muxer = MediaMuxer(out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     private var videoFormat: MediaFormat? = null
@@ -62,6 +85,10 @@ class Recorder(
     private var videoTrack = -1
     private var audioTrack = -1
     private var muxerStarted = false
+
+    /** The file takes no more, for example because the phone is full. What was written before can still be finished with [stop]. */
+    @Volatile var writeFailed = false
+        private set
     private var needKeyFrame = false
     private var written = 0
     private var writtenVideo = 0
@@ -84,18 +111,29 @@ class Recorder(
     val hasPhoneSound get() = phoneRec != null
     val hasMic get() = micRec != null
 
-    fun start() {
-        val (w, h, bitrate) = pickVideoSize()
-        Log.i(TAG, "video ${w}x$h @ $bitrate bps, phone sound=${phoneRec != null}, mic=${micRec != null}")
+    /** The first [skipUs] are not kept, see [RecordRules.startSkipUs]. */
+    fun start(skipUs: Long) {
+        val (w, h, bitrate) = quality.plan(screenW, screenH, encoderLimits)
+        Log.i(TAG, "video ${w}x$h @ $bitrate bps ($quality), phone sound=${phoneRec != null}, mic=${micRec != null}")
 
         videoCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        // Android does not say what an encoder without this feature does with the QP keys, so it does not get them.
+        val limitQp = Build.VERSION.SDK_INT >= 31 && videoCodec.codecInfo
+            .getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).isFeatureSupported(CodecCapabilities.FEATURE_QpBounds)
+        Log.i(TAG, "encoder ${videoCodec.name}, QP limit ${if (limitQp) MAX_QP else "not supported"}")
         val vf = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, 60)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-            // A still screen produces no new frames; repeat the last one so the video keeps moving.
-            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 1_000_000L / 30)
+            // A still screen produces no new frames; repeat the last one, so there is also a picture after a cut.
+            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, RecordRules.REPEAT_US)
+            if (limitQp) {
+                // The general key alone still let the frames between key frames get rougher than this.
+                setInteger(MediaFormat.KEY_VIDEO_QP_MAX, MAX_QP)
+                setInteger(MediaFormat.KEY_VIDEO_QP_I_MAX, MAX_QP)
+                setInteger(MediaFormat.KEY_VIDEO_QP_P_MAX, MAX_QP)
+            }
         }
         videoCodec.setCallback(videoCallback, videoHandler)
         videoCodec.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -105,7 +143,7 @@ class Recorder(
         if (audioOn) {
             val af = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 2).apply {
                 setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                setInteger(MediaFormat.KEY_BIT_RATE, 192_000)
+                setInteger(MediaFormat.KEY_BIT_RATE, VideoQuality.AUDIO_BPS)
                 setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, CHUNK * 2 * 2 * 4)
             }
             audioCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
@@ -114,8 +152,13 @@ class Recorder(
             }
         }
 
-        synchronized(lock) { gate.cut(0, nowUs() + START_SKIP_US) }
-        videoHandler.postDelayed({ requestKeyFrame() }, START_SKIP_US / 1000 + 5)
+        val showFrom = nowUs() + skipUs
+        synchronized(lock) {
+            gate.cut(0, showFrom)
+            shownFrom = showFrom
+        }
+        Log.i(TAG, "show from $showFrom (start)")
+        videoHandler.postDelayed({ requestKeyFrame() }, skipUs / 1000 + 5)
         running = true
         virtualDisplay = projection.createVirtualDisplay(
             "Nocturne", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, inputSurface, null, null,
@@ -131,10 +174,12 @@ class Recorder(
         synchronized(lock) {
             val now = nowUs()
             if (hidden) {
+                if (!gate.isOpen) startKeys?.cutBack(rewindUs)
                 gate.open(now - rewindUs)
                 Log.i(TAG, "hide from ${now - rewindUs} (now $now)")
             } else if (gate.isOpen) {
                 gate.close(now + tailUs)
+                shownFrom = maxOf(shownFrom, now + tailUs)
                 Log.i(TAG, "show from ${now + tailUs} (now $now)")
                 // The first frame after a cut must be a key frame; ask for one right when the cut ends.
                 videoHandler.postDelayed({ requestKeyFrame() }, tailUs / 1000 + 5)
@@ -142,7 +187,10 @@ class Recorder(
         }
     }
 
-    /** Stops everything and finishes the file. Returns true if the file has any frames in it. */
+    /**
+     * Stops everything and finishes the file. Returns true if the file has any frames in it. After an error it is false, but
+     * the file can still be complete. No other step here may keep the file from being finished.
+     */
     fun stop(): Boolean {
         running = false
         // Stopping the inputs wakes a read that is blocked waiting for sound.
@@ -154,9 +202,9 @@ class Recorder(
             runCatching { videoCodec.signalEndOfInputStream() }
             if (!videoDone.await(3, TimeUnit.SECONDS)) Log.w(TAG, "video encoder did not finish in time")
         }
-        virtualDisplay?.release()
+        runCatching { virtualDisplay?.release() }.onFailure { Log.e(TAG, "virtual display", it) }
         val ok = synchronized(lock) {
-            drain(all = true)
+            runCatching { drain(all = true) }.onFailure { Log.e(TAG, "last samples not written", it) }
             Log.i(TAG, "stopped, $writtenVideo video + ${written - writtenVideo} audio samples written")
             muxerStarted && writtenVideo > 0 &&
                 runCatching { muxer.stop() }.onFailure { Log.e(TAG, "muxer stop failed", it) }.isSuccess
@@ -167,9 +215,9 @@ class Recorder(
             runCatching { videoCodec.release() }
         }
         audioCodec?.let { runCatching { it.stop() }; runCatching { it.release() } }
-        phoneRec?.release()
-        micRec?.release()
-        if (::inputSurface.isInitialized) inputSurface.release()
+        runCatching { phoneRec?.release() }
+        runCatching { micRec?.release() }
+        if (::inputSurface.isInitialized) runCatching { inputSurface.release() }
         videoThread.quitSafely()
         return ok
     }
@@ -187,6 +235,17 @@ class Recorder(
                 }
                 val buf = codec.getOutputBuffer(index)!!
                 add(Sample(VIDEO, copy(buf, info), info.presentationTimeUs, info.flags))
+                val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
+                val pts = info.presentationTimeUs
+                val (missing, extra) = synchronized(lock) {
+                    gate.askForKey(pts, key, nowUs()) to (startKeys?.ask(pts, gate.isOpen || pts < shownFrom) == true)
+                }
+                if (missing) {
+                    Log.i(TAG, "still no key frame after the cut: got $pts key=$key")
+                    requestKeyFrame()
+                } else if (extra) {
+                    requestKeyFrame(log = false) // about 125 times per recording
+                }
             }
             codec.releaseOutputBuffer(index, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) videoDone.countDown()
@@ -205,34 +264,11 @@ class Recorder(
         }
     }
 
-    private fun requestKeyFrame() {
+    private fun requestKeyFrame(log: Boolean = true) {
         runCatching {
             videoCodec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
-        }
+        }.onSuccess { if (log) Log.i(TAG, "key frame asked for at ${nowUs()}") }.onFailure { Log.w(TAG, "asking for a key frame failed", it) }
     }
-
-    private fun pickVideoSize(): Triple<Int, Int, Int> {
-        val probe = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        try {
-            val caps = probe.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
-                ?: return Triple(720, 1280, 6_000_000)
-            var scale = 1.0
-            while (scale > 0.2) {
-                val w = align(screenW * scale, caps.widthAlignment)
-                val h = align(screenH * scale, caps.heightAlignment)
-                if (caps.isSizeSupported(w, h)) {
-                    val bitrate = caps.bitrateRange.clamp((w.toLong() * h * 30 * 15 / 100).toInt())
-                    return Triple(w, h, bitrate)
-                }
-                scale -= 0.05
-            }
-            return Triple(720, 1280, 6_000_000)
-        } finally {
-            probe.release()
-        }
-    }
-
-    private fun align(v: Double, a: Int): Int = maxOf(a, (v.toInt() / a) * a)
 
     // ---- audio ----
 
@@ -437,6 +473,7 @@ class Recorder(
 
     /** Writes samples that have waited long enough (or all of them). Caller holds [lock]. */
     private fun drain(all: Boolean) {
+        if (writeFailed) pending.clear()
         if (!muxerStarted) return
         val readyBefore = nowUs() - HOLD_US
         val info = MediaCodec.BufferInfo()
@@ -450,12 +487,20 @@ class Recorder(
                 if (needKeyFrame) {
                     if (s.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME == 0) continue
                     needKeyFrame = false
+                    Log.i(TAG, "first frame after a cut: ${s.pts}") // compare with "show from"
                 }
             }
             if (t == null) continue
             if (s.track == AUDIO && audioTrack < 0) continue
             info.set(0, s.data.remaining(), t, s.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
-            muxer.writeSampleData(if (s.track == VIDEO) videoTrack else audioTrack, s.data, info)
+            try {
+                muxer.writeSampleData(if (s.track == VIDEO) videoTrack else audioTrack, s.data, info)
+            } catch (e: Exception) {
+                Log.e(TAG, "the file takes no more", e) // not caught, this would end the app and lose the recording
+                writeFailed = true
+                pending.clear()
+                return
+            }
             written++
             if (s.track == VIDEO) writtenVideo++
         }

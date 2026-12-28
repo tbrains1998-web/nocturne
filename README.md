@@ -10,8 +10,19 @@ only what you want to show.
 
 ## Features
 
-- **Start, pause and stop** from two quick-settings tiles (Record and Pause) or
-  from the recording notification.
+- **Start, pause and stop** from two quick-settings tiles (Record and Pause),
+  from the recording notification, or with BEGIN in the app, which records
+  right away.
+- **Pause and Stop at the edge of the screen** while you record. You see them,
+  but they are not in the video. Drag them to where you like them. For now on
+  Android 17 only (see [Known limits](#known-limits)).
+- **Automatic start cut**, made for TikTok: drag TikTok's progress line all the
+  way to the left when you begin to react. After you stop, Nocturne looks for
+  that moment in the first 15 seconds and cuts everything before it. If it
+  finds none, it cuts nothing. "Undo cut" in the RECORDINGS tab brings the full
+  video back for 24 hours. You can turn this off.
+- **Quality slider** in 4 steps (Small, Medium, High, Max). It shows about how
+  many MB one minute takes.
 - **Clean videos:** when you pull down the menu to pause or stop, that moment
   is cut out of the video. Nocturne's own screens are cut out too.
 - **Phone sound and mic** recorded together (each one can be turned off).
@@ -42,8 +53,9 @@ only what you want to show.
    notifications. Then it asks if Nocturne may record the screen. If Android
    offers a choice, pick the whole screen (not a single app), so the face
    bubble is in the video.
-2. **Allow the bubble.** On the RECORD tab, tap "Allow the bubble" and turn on
-   "display over other apps" for Nocturne. Without this, no face bubble.
+2. **Allow floating.** On the RECORD tab, tap "Allow floating" and turn on
+   "display over other apps" for Nocturne. Without this, there is no face
+   bubble and no Pause and Stop at the edge of the screen.
 3. **Turn on menu hiding.** Tap "Open Accessibility settings" and turn on
    **Nocturne menu hiding**. This is how Nocturne knows exactly when the
    pull-down menu is open, so it can cut that moment out. It only looks at the
@@ -75,6 +87,13 @@ RECORDINGS tab and in your gallery.
   music players do; some apps and web pages do not).
 - Without "Nocturne menu hiding" turned on, the cuts are a guess and may cut a
   little too much or too little.
+- **Pause and Stop at the edge of the screen** only show on Android 17. They
+  are kept out of the video with an unofficial Android trick, and that is the
+  only version it was tried on. They also stay away while a screen reader is on.
+  On other versions, use the tiles or the notification.
+- **The start cut** needs Android 11 or newer and about 2 GB of free space on
+  top of the size of the video. It was tested with a test clip that copies
+  TikTok's line. Keep the face bubble off the left end of that line.
 - On Android 10 the bubble can be dragged over the status bar and the
   navigation bar.
 
@@ -89,6 +108,11 @@ RECORDINGS tab and in your gallery.
 - Android calls the permission behind this "retrieve window content".
   Nocturne uses it only to list windows and their sizes; Android does not
   give a service the list of windows without it.
+- For the start cut, Nocturne looks at the pictures of your own finished
+  recording, on your phone only. The full version waits in Android's trash and
+  Nocturne deletes it after about 24 hours. That is why the app asks to start
+  after a reboot (only for this clean-up) and to keep the phone awake (only
+  while it cuts).
 - The built APK also lists the "view network state" permission. It is added
   by one of the libraries (AndroidX Media3) and only lets the app see whether
   the phone is online. It cannot send data: Nocturne has no internet

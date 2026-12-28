@@ -94,6 +94,57 @@ class CutGateTest {
         assertEquals(9_650_000L, g.map(14_250_000))
     }
 
+    // Resume from the menu keeps hiding for a tail. Pause and Resume from the bar inside that tail (no rewind, no
+    // tail of their own) must not end it early, or the menu that is still sliding away shows.
+    @Test fun quickBarPauseDoesNotShortenTheMenuTail() {
+        val g = CutGate()
+        g.open(1_000)
+        g.close(5_000)   // resumed from the menu, tail until 5_000
+        g.open(2_000)    // bar: pause
+        g.close(3_000)   // bar: resume
+        assertNull(g.map(4_000))
+        assertEquals(1_000L, g.map(5_000))
+    }
+
+    // B38: a start from the tile on a still screen, times as in the phone log: capture starts at 0, the thrown away start
+    // ends at 573.5 ms, and the clock in the status bar changes once a second. Every change is repeated 10 times. The
+    // encoder makes every 60th picture a key frame, and here it ignores the first request for one.
+    @Test fun aLostKeyFrameRequestDoesNotDelayThePicture() {
+        val end = 573_500L
+        val g = CutGate()
+        g.cut(0, end)
+        val pictures = listOf(0L, 363_000L, 1_014_800L, 2_014_800L, 3_014_800L, 4_014_800L)
+            .flatMap { start -> (0..10).map { start + it * 33_340L } }
+        var sinceKey = 60
+        var asked = false
+        val first = pictures.first { pts ->
+            val key = asked || sinceKey == 60
+            sinceKey = if (key) 1 else sinceKey + 1
+            asked = g.askForKey(pts, key, nowUs = pts + 30_000)
+            key && g.map(pts) != null
+        }
+        assertTrue("first picture ${(first - end) / 1000} ms after the sound", first - end < 200_000)
+    }
+
+    @Test fun aKeyFrameFromBeforeTheEndOfTheCutDoesNotCount() {
+        val g = CutGate()
+        g.cut(0, 600)
+        assertTrue("came out after the end, but shows a moment before it", g.askForKey(590, isKey = true, nowUs = 620))
+        assertFalse(g.askForKey(610, isKey = true, nowUs = 640))
+        assertFalse("found, no more asking", g.askForKey(620, isKey = false, nowUs = 650))
+    }
+
+    @Test fun noKeyFrameIsAskedForWhileHidden() {
+        val g = CutGate()
+        assertFalse("nothing was cut", g.askForKey(50, isKey = false, nowUs = 60))
+        g.open(100)
+        assertFalse("still hidden", g.askForKey(200, isKey = true, nowUs = 210))
+        g.close(500)
+        assertFalse("the tail is not over", g.askForKey(300, isKey = true, nowUs = 310))
+        assertFalse("an old picture that came out late", g.askForKey(490, isKey = false, nowUs = 510))
+        assertTrue("the first picture to keep is not a key frame", g.askForKey(505, isKey = false, nowUs = 520))
+    }
+
     @Test fun twoSeparateCutsAddUp() {
         val g = CutGate()
         g.cut(1_000, 2_000)

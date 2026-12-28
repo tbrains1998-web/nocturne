@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var watcherButton: Button
     private lateinit var overlayStatus: TextView
     private lateinit var overlayButton: Button
+    private lateinit var barHint: TextView
     private lateinit var pageRecord: View
     private lateinit var pageRecordings: View
     private lateinit var tabRecord: Button
@@ -28,10 +29,14 @@ class MainActivity : Activity() {
     private lateinit var recordingsPage: RecordingsPage
     private var showingRecordings = false
     private var wasRecording = false
+    private var wasCutting = false
     private val listener: () -> Unit = {
         refresh()
-        if (RecordingsQuery.refreshOnStateChange(wasRecording, RecState.recording, showingRecordings)) recordingsPage.refresh()
+        if (RecordingsQuery.refreshOnStateChange(wasRecording, RecState.recording, showingRecordings) ||
+            RecordingsQuery.refreshOnStateChange(wasCutting, RecState.cutting, showingRecordings)
+        ) recordingsPage.refresh()
         wasRecording = RecState.recording
+        wasCutting = RecState.cutting
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,12 +47,14 @@ class MainActivity : Activity() {
         watcherButton = findViewById(R.id.watcher_button)
         overlayStatus = findViewById(R.id.overlay_status)
         overlayButton = findViewById(R.id.overlay_button)
+        barHint = findViewById(R.id.bar_hint)
         pageRecord = findViewById(R.id.page_record)
         pageRecordings = findViewById(R.id.page_recordings)
         tabRecord = findViewById(R.id.tab_record)
         tabRecordings = findViewById(R.id.tab_recordings)
 
         BubbleSizeCard(this, pageRecord)
+        QualityCard(this, pageRecord)
         recordingsPage = RecordingsPage(this, pageRecordings)
         recordingsPage.restore(savedInstanceState)
         tabRecord.setOnClickListener { showTab(false) }
@@ -58,9 +65,13 @@ class MainActivity : Activity() {
         bindSwitch(R.id.sw_mic, "mic", Prefs.mic(this))
         bindSwitch(R.id.sw_bubble, "bubble", Prefs.bubble(this))
         bindSwitch(R.id.sw_bubble_pause, "bubblePausesClip", Prefs.bubblePausesClip(this))
+        bindSwitch(R.id.sw_start_cut, "startCut", Prefs.startCut(this))
+        if (!FullVersions.supported) findViewById<View>(R.id.start_cut_box).visibility = View.GONE
 
         record.setOnClickListener {
-            if (RecState.recording) {
+            if (RecState.cutting) {
+                Toast.makeText(this, R.string.cutting_wait, Toast.LENGTH_SHORT).show()
+            } else if (RecState.active) {
                 startService(RecorderService.intent(this, RecorderService.ACTION_STOP))
             } else {
                 startActivity(Intent(this, StartActivity::class.java).putExtra(StartActivity.EXTRA_GO_HOME, true))
@@ -83,10 +94,11 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         wasRecording = RecState.recording
+        wasCutting = RecState.cutting
         RecState.addListener(listener)
         RecState.setAppOpen(this, true)
         refresh()
-        if (showingRecordings) recordingsPage.refresh()
+        recordingsPage.refresh() // also when hidden: it goes on with a cut that a killed app left, see FullVersions.tidy
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -124,8 +136,13 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        record.setText(if (RecState.recording) R.string.end else R.string.begin)
-        record.isActivated = RecState.recording
+        record.setText(
+            if (RecState.recording) R.string.end
+            else if (RecState.ready) R.string.cancel_big
+            else if (RecState.cutting) R.string.cutting_big
+            else R.string.begin,
+        )
+        record.isActivated = RecState.active
 
         val watching = ShadeWatcher.connected
         watcherStatus.setText(if (watching) R.string.watcher_on else R.string.watcher_off)
@@ -134,6 +151,9 @@ class MainActivity : Activity() {
         val overlay = Settings.canDrawOverlays(this)
         overlayStatus.setText(if (overlay) R.string.overlay_on else R.string.overlay_off)
         overlayButton.visibility = if (overlay) View.GONE else View.VISIBLE
+        barHint.setText(if (overlay) R.string.bar_on else R.string.bar_off)
+        // Not a word about the bar on phones that do not get it.
+        barHint.visibility = if (ControlBar.canShow(this, canFloat = true)) View.VISIBLE else View.GONE
     }
 
     private fun addTiles() {

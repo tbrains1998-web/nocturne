@@ -10,6 +10,14 @@ import android.service.quicksettings.TileService
 object RecState {
     @Volatile var recording = false
         private set
+    /** True while the record button floats on screen and waits for a tap. Nothing is recorded yet. */
+    @Volatile var ready = false
+        private set
+    /** True after Stop while the start of the saved video is being cut. A new recording waits for that. */
+    @Volatile var cutting = false
+        private set
+    /** Something to stop, cancel or wait for: the big button and the Record tile do not start a new recording. */
+    val active get() = recording || ready || cutting
     @Volatile var paused = false
         private set
     /** True while the pull-down menu (or another system panel) covers the screen. Set by [ShadeWatcher]. */
@@ -36,8 +44,13 @@ object RecState {
     fun addListener(l: () -> Unit) { listeners += l }
     fun removeListener(l: () -> Unit) { listeners -= l }
 
-    fun set(ctx: Context, recording: Boolean = this.recording, paused: Boolean = this.paused) {
+    fun set(
+        ctx: Context, recording: Boolean = this.recording, paused: Boolean = this.paused, ready: Boolean = this.ready,
+        cutting: Boolean = this.cutting,
+    ) {
         this.recording = recording
+        this.cutting = cutting
+        this.ready = ready && !recording
         this.paused = paused && recording
         notifyAll(ctx)
     }
@@ -79,6 +92,12 @@ object Prefs {
     fun bubble(ctx: Context) = p(ctx).getBoolean("bubble", true)
     fun bubblePausesClip(ctx: Context) = p(ctx).getBoolean("bubblePausesClip", true)
 
+    /** Cut the start of a new recording, see [FullVersions]. */
+    fun startCut(ctx: Context) = FullVersions.supported && p(ctx).getBoolean("startCut", true)
+
+    /** Step of the quality slider. A recording reads it once, when it starts. */
+    fun videoQuality(ctx: Context) = VideoQuality.of(p(ctx).getInt("videoQuality", VideoQuality.MEDIUM.ordinal))
+
     /** Your bubble size, fraction of the screen's short side. */
     fun bubbleSize(ctx: Context) = BubbleSize.clampSmall(p(ctx).getFloat("bubbleSize", BubbleSize.SMALL_DEFAULT))
     /** React size, fraction of the short side. Not clamped here: callers clamp it with [BubbleSize.clampBig]. */
@@ -90,6 +109,13 @@ object Prefs {
     }
     fun setBubbleSpot(ctx: Context, fx: Float, fy: Float) = p(ctx).edit().putFloat("bubbleX", fx).putFloat("bubbleY", fy).apply()
 
+    /** Remembered place of the hidden bar: at the right edge or not, center height as a fraction of the screen. */
+    fun barSpot(ctx: Context): Pair<Boolean, Float>? = p(ctx).let {
+        if (it.contains("barY")) it.getBoolean("barRight", true) to it.getFloat("barY", 0f) else null
+    }
+    fun setBarSpot(ctx: Context, right: Boolean, fy: Float) = p(ctx).edit().putBoolean("barRight", right).putFloat("barY", fy).apply()
+
     fun set(ctx: Context, key: String, value: Boolean) = p(ctx).edit().putBoolean(key, value).apply()
+    fun setInt(ctx: Context, key: String, value: Int) = p(ctx).edit().putInt(key, value).apply()
     fun setFloat(ctx: Context, key: String, value: Float) = p(ctx).edit().putFloat(key, value).apply()
 }

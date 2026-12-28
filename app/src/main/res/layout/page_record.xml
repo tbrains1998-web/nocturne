@@ -44,9 +44,15 @@
             android:layout_height="190dp"
             android:layout_marginTop="36dp"
             android:layout_marginBottom="36dp"
+            android:autoSizeMaxTextSize="22sp"
+            android:autoSizeMinTextSize="12sp"
+            android:autoSizeTextType="uniform"
             android:background="@drawable/btn_record"
             android:fontFamily="serif"
             android:letterSpacing="0.25"
+            android:maxLines="1"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
             android:stateListAnimator="@null"
             android:text="@string/begin"
             android:textColor="@color/bone"
@@ -83,12 +89,44 @@
             <TextView style="@style/Hint" android:text="@string/bubble_hint" />
         </LinearLayout>
 
+        <TextView style="@style/Section" android:text="@string/section_quality" />
+
+        <LinearLayout style="@style/Card">
+            <TextView android:id="@+id/quality_label" style="@style/Body" />
+            <SeekBar
+                android:id="@+id/quality"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:contentDescription="@string/section_quality"
+                android:max="3"
+                android:progressBackgroundTint="@color/crypt_edge"
+                android:progressTint="@color/blood"
+                android:thumbTint="@color/blood"
+                android:tickMark="@drawable/quality_tick" />
+            <TextView android:id="@+id/quality_size" style="@style/Hint" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/start_cut_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView style="@style/Section" android:text="@string/section_start_cut" />
+
+            <LinearLayout style="@style/Card">
+                <Switch android:id="@+id/sw_start_cut" style="@style/Toggle" android:text="@string/opt_start_cut" />
+                <TextView style="@style/Hint" android:text="@string/start_cut_hint" />
+            </LinearLayout>
+        </LinearLayout>
+
         <TextView style="@style/Section" android:text="@string/section_hide" />
 
         <LinearLayout style="@style/Card">
             <TextView android:id="@+id/watcher_status" style="@style/Body" />
             <Button android:id="@+id/watcher_button" style="@style/Ghost" android:text="@string/watcher_button" />
             <TextView android:id="@+id/overlay_status" style="@style/Body" android:layout_marginTop="14dp" />
+            <TextView android:id="@+id/bar_hint" style="@style/Body" android:layout_marginTop="14dp" />
             <Button android:id="@+id/overlay_button" style="@style/Ghost" android:text="@string/overlay_button" />
         </LinearLayout>
 

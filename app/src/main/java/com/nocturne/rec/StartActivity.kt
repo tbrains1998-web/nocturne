@@ -25,7 +25,11 @@ class StartActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return // consent dialog still on its way back
-        if (RecState.recording) { finish(); return }
+        if (RecState.active) {
+            if (RecState.cutting) Toast.makeText(this, R.string.cutting_wait, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         val missing = neededPermissions().filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
@@ -60,12 +64,14 @@ class StartActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQ_CAPTURE) return
         if (resultCode == RESULT_OK && data != null) {
+            val fromApp = intent.getBooleanExtra(EXTRA_GO_HOME, false)
             val i = RecorderService.intent(this, RecorderService.ACTION_START)
+                .putExtra(RecorderService.EXTRA_WAIT, fromApp) // the tile is used inside the other app: record at once
                 .putExtra(RecorderService.EXTRA_CODE, resultCode)
                 .putExtra(RecorderService.EXTRA_DATA, data)
             ContextCompat.startForegroundService(this, i)
             // Started from the app's own screen: go to the home screen so the video doesn't open on this app.
-            if (intent.getBooleanExtra(EXTRA_GO_HOME, false)) {
+            if (fromApp) {
                 startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         } else {
